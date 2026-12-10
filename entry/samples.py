@@ -7,12 +7,9 @@ from PIL import Image, ImageDraw, ImageFilter, ImageFont
 from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.pdfgen.canvas import Canvas
+from reportlab.lib.utils import ImageReader
 
 from .common import COLUMNS, KINDS, NUMBER_LABELS, TOTALS, config, tax, tax_id_ok
-
-
-def fixture_id(prefix):
-    return next(prefix + str(n) for n in range(10) if tax_id_ok(prefix + str(n)))
 
 
 def make_record(i, rng, previous):
@@ -21,12 +18,7 @@ def make_record(i, rng, previous):
     number = ("PO", "DN", "YZ")[kind] + f"{rng.randrange(100000000):08d}"
     parties = m["suppliers" if kind == 1 else "customers"]
     party = rng.choice(parties)
-    ids = dict(
-        zip(
-            m["customers"] + m["suppliers"],
-            map(fixture_id, ("0000001", "0000002", "0000003")),
-        )
-    )
+    ids = m["tax_ids"]
     fields = dict(
         種類=KINDS[kind],
         單號=number,
@@ -60,6 +52,10 @@ def make_record(i, rng, previous):
             for n in range(10)
             if not tax_id_ok(ids[party][:-1] + str(n))
         )
+        errors.append("統一編號")
+    if fault == 7:
+        # A valid fixture ID assigned to a different trading partner.
+        fields["統一編號"] = next(value for name, value in ids.items() if name != party)
         errors.append("統一編號")
     if fault == 8 and previous:
         for key in ("單號", "對象", "統一編號"):
@@ -129,7 +125,28 @@ def render(base, record, rng):
     for idx, k in enumerate(TOTALS):
         label(354, 540 + idx * 25, k)
         label(480, 540 + idx * 25, fields[k])
-    label(28, 642, "範例／非正式單據", 18)
+    # Use one transparent image in both formats so the PDF text layer contains
+    # only the original business fields, even under the diagonal imprint.
+    stamp = Image.new("RGBA", (390, 70))
+    stamp_draw = ImageDraw.Draw(stamp)
+    stamp_draw.text(
+        (195, 35),
+        "範例／非正式單據",
+        anchor="mm",
+        font=ImageFont.truetype(face, 43),
+        fill=(90, 111, 130, 44),
+    )
+    stamp = stamp.rotate(18, Image.Resampling.BICUBIC, expand=True)
+    left, top = 48, 738
+    photo.paste(stamp, (left, top), stamp)
+    pdf.drawImage(
+        ImageReader(stamp),
+        left / 1.5,
+        680 - (top + stamp.height) / 1.5,
+        width=stamp.width / 1.5,
+        height=stamp.height / 1.5,
+        mask="auto",
+    )
     pdf.save()
     photo = photo.transform(
         photo.size,

@@ -11,7 +11,7 @@ from entry.check import check
 from entry.common import ROOT, config, tax, tax_id_ok
 from entry.evaluate import flatten, score
 from entry.extract import extract
-from entry.read import words
+from entry.read import Word, words
 from entry.samples import generate
 
 
@@ -163,3 +163,104 @@ def test_wrong_green_report(monkeypatch, tmp_path):
     assert result["missed"] == [
         ("doc-000", "單號", cells["單號"]["value"], "PO11111111", "辨識錯值")
     ]
+
+
+@pytest.mark.parametrize(
+    "kind,party,tax_id",
+    [
+        ("客戶訂單", "遠杉自動化", "00000022"),
+        ("供應商送貨單", "禾弦試製供料所", "00000032"),
+    ],
+)
+def test_partner_tax_id(sample, kind, party, tax_id):
+    fields, rows = sample
+    fields["種類"]["value"] = kind
+    fields["對象"]["value"] = party
+    cell = fields["統一編號"]
+    cell["value"] = tax_id
+    check(fields, rows, *config(), set())
+    assert cell["status"] == "green"
+    wrong = "5" + tax_id[1:]
+    assert tax_id_ok(wrong)
+    cell["value"] = wrong
+    check(fields, rows, *config(), set())
+    assert cell["status"] == "red" and cell["value"] == wrong
+    assert cell["reason"] == f"統一編號與主檔的{party}不符"
+
+
+def test_injected_valid_id_belongs_to_other_partner():
+    doc = json.loads((ROOT / "samples/doc-007.json").read_text(encoding="utf8"))
+    f = doc["fields"]
+    master, _ = config()
+    assert "統一編號" in doc["errors"] and tax_id_ok(f["統一編號"])
+    assert f["統一編號"] != master["tax_ids"][f["對象"]]
+    fields, rows = extract(words(ROOT / "samples/doc-007.pdf"))
+    check(fields, rows, *config(), set())
+    assert fields["統一編號"]["status"] == "red"
+
+
+@pytest.mark.parametrize(
+    "label,key,value",
+    [("訂單號", "單號", "PO82347890"), ("統一号", "統一編號", "00000011")],
+)
+def test_ocr_label_variants(label, key, value):
+    src = Word(value, 2, (0.48, 0.76, 0.66, 0.78), 0.998)
+    fields, _ = extract([src, Word(label, 2, (0.3, 0.76, 0.4, 0.78), 0.95)])
+    assert fields[key]["value"] == value
+    assert (fields[key]["page"], fields[key]["box"]) == (2, src.box)
+
+
+def test_missing_identifier_reasons(sample):
+    fields, rows = sample
+    for key, cell in [("統一編號", fields["統一編號"]), ("料號", rows[0]["料號"])]:
+        cell["value"] = ""
+        check(fields, rows, *config(), set())
+        assert (
+            cell["status"] != "green"
+            and cell["reason"] == f"未讀到{key}，請對照原單輸入"
+        )
+
+
+@pytest.mark.parametrize(
+    "filename,message",
+    [
+        ("test.txt", "不支援此格式"),
+        ("bad.pdf", "無法讀取單據"),
+        ("bad.jpg", "無法讀取單據"),
+        ("blank.png", "未讀到文字"),
+    ],
+)
+def test_unreadable_cli(tmp_path, filename, message):
+    path = tmp_path / filename
+    if path.suffix == ".png":
+        from PIL import Image
+
+        Image.new("RGB", (250, 250), "white").save(path)
+    else:
+        path.write_bytes(b"unreadable")
+    run = subprocess.run(
+        [sys.executable, "scripts/demo.py", str(path)], cwd=ROOT, capture_output=True
+    )
+    stderr = run.stderr.decode("utf8")
+    assert run.returncode != 0 and message in stderr and "Traceback" not in stderr
+
+
+def test_photo_recovers_header_without_watermark_rows():
+    base = ROOT / "samples/doc-000"
+    truth = json.loads(base.with_suffix(".json").read_text(encoding="utf8"))
+    fields, rows = extract(words(base.with_suffix(".jpg")))
+    assert [fields[k]["value"] for k in ("單號", "統一編號")] == [
+        "PO82347890",
+        "00000011",
+    ]
+    assert len(rows) == len(truth["rows"])
+    assert all("非正式" not in cell["value"] for cell in flatten(fields, rows).values())
+
+
+def test_stamp_between_label_and_value():
+    line = [
+        Word(text, 1, (x, 0.5, x + 0.1, 0.53), 1.0)
+        for text, x in [("總計", 0.1), ("例/非正式单据", 0.3), ("7350", 0.6)]
+    ]
+    fields, rows = extract(line)
+    assert fields["總計"]["value"] == "7350" and not rows

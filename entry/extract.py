@@ -47,11 +47,17 @@ def extract(tokens):
     fields = {k: field() for k in (*HEADER, *TOTALS)}
     rows = []
     labels = {k: k for k in ("日期", "對象", "統一編號", *TOTALS)}
-    labels.update({"稅": "稅額", "統編": "統一編號"})
+    labels.update(
+        {"稅": "稅額", "統編": "統一編號", "統一號": "統一編號", "訂單號": "單號"}
+    )
     labels.update(dict.fromkeys(NUMBER_LABELS, "單號"))
     columns = {}
     page = None
-    for group in lines(tokens):
+    # A stamp can share a line with real values. Remove only its own word.
+    content = (
+        w for w in tokens if "非正式單據" not in normalized(w.text).replace("据", "據")
+    )
+    for group in lines(content):
         if group[0].page != page:
             page = group[0].page
             columns = {}
@@ -82,7 +88,7 @@ def extract(tokens):
                 if dest in TOTALS:
                     columns = {}
                 break
-        if matched or not columns or any("非正式" in s for s in texts):
+        if matched or not columns:
             continue
         row = {k: field() for k in COLUMNS}
         for w in group:

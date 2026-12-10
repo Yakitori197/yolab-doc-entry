@@ -12,11 +12,15 @@ def check(fields, rows, master, rules, seen):
             cell.update(status="red", reason=why)
 
     for group in [fields, *rows]:
-        for cell in group.values():
+        for name, cell in group.items():
             if not cell["value"] or cell["confidence"] < rules["green"]:
                 cell.update(
                     status="yellow",
-                    reason="缺少可讀內容" if not cell["value"] else "辨識信心偏低",
+                    reason=(
+                        f"未讀到{name}，請對照原單輸入"
+                        if not cell["value"]
+                        else "辨識信心偏低"
+                    ),
                 )
             else:
                 cell.update(status="green", reason="已讀取，通過適用檢查")
@@ -37,8 +41,14 @@ def check(fields, rows, master, rules, seen):
     allowed = master["suppliers" if kind == KINDS[1] else "customers"]
     if party not in allowed:
         flag(fields["對象"], "對象不在主檔")
-    if not tax_id_ok(fields["統一編號"]["value"]):
-        flag(fields["統一編號"], "統一編號檢查碼不符")
+    tax_id = fields["統一編號"]["value"]
+    if tax_id:
+        if not tax_id_ok(tax_id):
+            flag(fields["統一編號"], "統一編號檢查碼不符")
+        elif party in master["tax_ids"] and tax_id != master["tax_ids"][party]:
+            flag(fields["統一編號"], f"統一編號與主檔的{party}不符")
+        elif party not in master["tax_ids"]:
+            review(fields["統一編號"], "對象未確認，請核對統一編號")
     if kind == "發票" and not re.fullmatch(r"[A-Z]{2}[0-9]{8}", number):
         flag(fields["單號"], "發票號碼格式不符")
     if party and number:
@@ -56,9 +66,9 @@ def check(fields, rows, master, rules, seen):
     amounts = []
     for row in rows:
         code = row["料號"]["value"]
-        if code not in master["products"]:
+        if code and code not in master["products"]:
             flag(row["料號"], "料號不在主檔")
-        elif master["products"][code] != row["品名"]["value"]:
+        elif code and master["products"][code] != row["品名"]["value"]:
             flag(row["品名"], "品名與料號主檔不符")
         qty, price, line = [amount(row[k]) for k in ("數量", "單價", "金額")]
         amounts.append(line)

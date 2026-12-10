@@ -37,6 +37,10 @@ def config(directory=None):
                 and m[key]
                 and all(isinstance(x, str) and x for x in m[key])
             )
+        ids = m["tax_ids"]
+        require(set(ids) == set(m["customers"]) | set(m["suppliers"]))
+        require(all(isinstance(v, str) and tax_id_ok(v) for v in ids.values()))
+        require(len(set(ids.values())) == len(ids))
         require(
             isinstance(m["factory"], str)
             and m["products"]
