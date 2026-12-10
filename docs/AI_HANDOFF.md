@@ -71,7 +71,7 @@ M1 已由 Claude Code 複驗通過。M2 實作提交 6fda90c，交付標籤 m2-d
 
 - 依官方文件使用 base64 圖片／PDF、output_config.format 的 JSON Schema、beta Messages 的伺服器端 fallback 與 SDK 憑證探索。模型預設 claude-opus-5-5，effort 預設 low。回傳值經相同規則檢查；模擬回應實測錯統編標紅、refusal、認證、限流及連線錯誤的中文訊息。[圖片輸入](https://platform.claude.com/docs/en/build-with-claude/vision) · [PDF](https://platform.claude.com/docs/en/build-with-claude/pdf-support) · [結構化輸出](https://platform.claude.com/docs/en/build-with-claude/structured-outputs) · [fallback](https://platform.claude.com/docs/en/build-with-claude/refusals-and-fallback) · [SDK README](https://github.com/anthropics/anthropic-sdk-python)
 - 本機 SDK 偵測無憑證，隔離 Chrome 實測 Claude 按鈕停用並顯示指定說明。實際 Claude API 呼叫 0 次，完整付費評測未執行，未產生 docs/metrics-claude.md。僅執行 python -m entry.evaluate_claude 預估 63 張 PDF 與 63 張照片，共 126 次請求，粗估輸入 315,000、輸出 226,800 tokens；正式執行須先取得費用同意並加 --confirm-cost。
-- GitHub Actions 配置 Windows 與 Ubuntu 執行 pytest 及離線評測，無付費呼叫；checkout/setup-python 皆使用 Node 24 的 v6。遠端結果僅 CI，未驗證。[checkout](https://github.com/actions/checkout/blob/v6/action.yml) · [setup-python](https://github.com/actions/setup-python/blob/v6/action.yml)
+- GitHub Actions 配置 Windows 與 Ubuntu 執行 pytest 及離線評測，無付費呼叫；checkout/setup-python 皆使用 Node 24 的 v6。2026-12-10，Windows 與 Ubuntu 的兩個 job 均通過 pytest 與離線評測。[Offline document entry 執行紀錄](https://github.com/Yakitori197/yolab-doc-entry/actions/runs/48573654816)。[checkout](https://github.com/actions/checkout/blob/v6/action.yml) · [setup-python](https://github.com/actions/setup-python/blob/v6/action.yml)
 - 真實單據版面與實拍品質未驗證，照片標籤別名只在合成單據驗證。工單草稿串接列為延後項目，未驗證。
 
 ### 開發目錄實測

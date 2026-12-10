@@ -47,6 +47,6 @@ python -m entry.evaluate_claude
 
 ## 技術與授權
 
-FastAPI、原生 HTML/CSS/JavaScript、pdfplumber、RapidOCR、Anthropic Python SDK、openpyxl。程式採 MIT 授權；展示字型子集依 assets/OFL.txt 授權。GitHub Actions 已設定 Windows／Ubuntu 離線測試與評測，遠端結果僅 CI，未驗證。
+FastAPI、原生 HTML/CSS/JavaScript、pdfplumber、RapidOCR、Anthropic Python SDK、openpyxl。程式採 MIT 授權；展示字型子集依 assets/OFL.txt 授權。GitHub Actions 已設定 Windows／Ubuntu 離線測試與評測，2026-12-10，Windows 與 Ubuntu 的兩個 job 均通過 pytest 與離線評測。[Offline document entry 執行紀錄](https://github.com/Yakitori197/yolab-doc-entry/actions/runs/48573654816)。
 
 **English.** Review purchase orders, delivery notes and invoices side by side with their extracted fields. Corrections run through the same validation rules as OCR. Resolve every flagged field before exporting a confirmed document to Excel or a configurable ERP CSV.
