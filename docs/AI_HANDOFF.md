@@ -55,3 +55,32 @@ Windows、Python 3.12.0。專案 venv 執行 `python -m pytest` 得 `41 passed i
 固定集照片的單號、統編均為 63/63。逐筆追查未標紅的故意錯誤：固定集 doc-004、016、040，新種子 doc-004、016 都是首列異常料號未讀出，呈黃色提示人工輸入。以 doc-004 原始 OCR 行核對，仍有品名、單價、數量與金額，沒有料號文字框。新報告反映「缺值」與「讀到規則錯誤」的區別。數字僅適用於上述合成單據。
 
 乾淨 clone 以實作提交 b2d417f 建立新 venv，依 README 安裝 requirements.txt；執行 python scripts/demo.py --check 退出 0，python -m pytest 得 41 passed in 10.40s。另實際查看 doc-007 的照片與 PDF 轉繪圖，兩者均可見斜印，PDF 的文字層沒有浮水印文字。該張 JPG 的統編 00000011 保留原值並標紅，原因為「統一編號與主檔的禾弦試製供料所不符」。
+
+## M2 Demo 交付 · 2026-12-10
+
+M1 已由 Claude Code 複驗通過。M2 實作提交 6fda90c，交付標籤 m2-demo。完整操作與三張實際截圖在 README 和 docs/screenshots。
+
+### 客戶操作與資料保存
+
+- 首頁提供三張星禾試製範例及上傳入口。確認頁保留原始單據預覽、頁碼與可放大的定位框。黃紅格上方分別顯示尚待處理的數量。Tab 移到待處理欄位，Enter 確認；紅格須填寫註記。每張確認用時僅顯示在畫面。
+- 人工修改觸發伺服器重新執行 M1 主檔、算術、日期與重複單號檢查；失效先前的人工確認。補入 ZINC-999 後實際顯示「料號不在主檔」。版本檢查拒絕舊畫面的更新，已入帳單據鎖定。未處理疑點仍在時，確認按鈕停用，API 也拒絕。
+- 支援 PDF、JPG、PNG。API 串流限制 10 MiB、PDF 最多 5 頁，預覽轉繪與原檔解碼成功後才加入處理紀錄。辨識完即釋放上傳暫存，服務重新啟動後記錄清空。
+- Excel 實檔驗證表頭、明細、註記與確認狀態。CSV 驗證設定順序、欄名、日期與 UTF-8 BOM，另測自訂欄序及 Big5。未確認時兩個匯出端點皆拒絕。
+
+### Claude、費用與 CI
+
+- 依官方文件使用 base64 圖片／PDF、output_config.format 的 JSON Schema、beta Messages 的伺服器端 fallback 與 SDK 憑證探索。模型預設 claude-opus-5-5，effort 預設 low。回傳值經相同規則檢查；模擬回應實測錯統編標紅、refusal、認證、限流及連線錯誤的中文訊息。[圖片輸入](https://platform.claude.com/docs/en/build-with-claude/vision) · [PDF](https://platform.claude.com/docs/en/build-with-claude/pdf-support) · [結構化輸出](https://platform.claude.com/docs/en/build-with-claude/structured-outputs) · [fallback](https://platform.claude.com/docs/en/build-with-claude/refusals-and-fallback) · [SDK README](https://github.com/anthropics/anthropic-sdk-python)
+- 本機 SDK 偵測無憑證，隔離 Chrome 實測 Claude 按鈕停用並顯示指定說明。實際 Claude API 呼叫 0 次，完整付費評測未執行，未產生 docs/metrics-claude.md。僅執行 python -m entry.evaluate_claude 預估 63 張 PDF 與 63 張照片，共 126 次請求，粗估輸入 315,000、輸出 226,800 tokens；正式執行須先取得費用同意並加 --confirm-cost。
+- GitHub Actions 配置 Windows 與 Ubuntu 執行 pytest 及離線評測，無付費呼叫；checkout/setup-python 皆使用 Node 24 的 v6。遠端結果僅 CI，未驗證。[checkout](https://github.com/actions/checkout/blob/v6/action.yml) · [setup-python](https://github.com/actions/setup-python/blob/v6/action.yml)
+- 真實單據版面與實拍品質未驗證，照片標籤別名只在合成單據驗證。工單草稿串接列為延後項目，未驗證。
+
+### 開發目錄實測
+
+- Windows、Python 3.12。python -m pytest：49 passed in 13.86s。以 PYTHONIOENCODING=cp1252 跑 python -m entry.evaluate，exit 0。固定 seed 4218 的 63 張原單，PDF 整張全對 63/63，31/31 標紅，錯綠 0；照片 44/63，28/31 標紅，錯綠 0。PDF 中位數／P95 為 31.5／41.1 ms，照片為 1037.6／1363.4 ms。README 計數與 docs/metrics.md 相符。
+- 隔離 Chrome 實測發票數量與單價以 Tab／Enter 逐格確認，金額保留原值並註記後可入帳、下載 Excel 與 CSV。原單點欄位定位、放大與還原正常。上傳 JPG 後手動輸入 ZINC-999 立即顯示紅格；上傳 PDF 可核對，不支援副檔名顯示中文訊息。1024 與 375 像素均無水平溢位，未出現頁面 JavaScript 例外。
+
+### 乾淨 clone 與最後複核
+
+以 git clone --no-local 建立全新副本，執行 README 的 python scripts/demo.py，建立 venv、安裝 requirements.txt 並在 127.0.0.1:8767 就緒。以隔離 Chrome 重跑操作，紅格註記以 Enter 送出；重拍三張離線畫面。另實測超過 10 MiB、六頁 PDF 與損毀 JPG 各有中文提示，兩頁 PDF 於不同頁欄位間切換時原單會換頁並框選。按 Enter 後伺服器退出 0，埠已釋放。
+
+乾淨副本 python -m pytest 得 49 passed in 13.60s。python -m entry.evaluate --output data/m2-rebuilt.md 退出 0，和正式報告逐行比對，只有兩個時間列不同。PDF 處理時間中位數 34.6 ms，P95 46.7 ms。照片處理時間中位數 1093.0 ms，P95 1571.2 ms。
