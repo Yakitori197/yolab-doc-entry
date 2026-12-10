@@ -1,0 +1,6 @@
+green = 0.93
+tax_rate = 0.05
+amount_tolerance = 1
+first_year = 2000
+future_days = 366
+rounding = "HALF_UP"
