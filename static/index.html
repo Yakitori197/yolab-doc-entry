@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+ <head>
+  <meta charset="utf-8"/>
+  <meta content="width=device-width,initial-scale=1" name="viewport"/>
+  <title>
+   單據入帳 · YoLab
+  </title>
+  <link href="/static/yolab-logo.png" rel="icon"/>
+  <link href="/static/app.css" rel="stylesheet"/>
+  <script defer="" src="/static/app.js">
+  </script>
+ </head>
+ <body>
+  <header>
+   <a class="brand" href="#home">
+    <img alt="" src="/static/yolab-logo.png"/>
+    <strong>
+     YoLab
+    </strong>
+    <span>
+     單據入帳
+    </span>
+   </a>
+   <nav>
+    <a href="#home">
+     單據列表
+    </a>
+   </nav>
+  </header>
+  <main>
+   <div hidden="" id="message" role="alert">
+   </div>
+   <section id="home">
+    <div class="heading">
+     <div>
+      <h1>
+       單據列表
+      </h1>
+      <p>
+       選一張範例或上傳單據，開始核對欄位。
+      </p>
+     </div>
+     <label class="primary upload">
+      上傳單據
+      <input accept=".pdf,.jpg,.jpeg,.png" id="file" type="file"/>
+     </label>
+    </div>
+    <div class="mode">
+     <b>
+      辨識方式
+     </b>
+     <label>
+      <input checked="" name="mode" type="radio" value="offline"/>
+      離線模式：OCR＋規則抽取
+     </label>
+     <label>
+      <input disabled="" id="ai" name="mode" type="radio" value="claude"/>
+      Claude
+     </label>
+     <small id="credential">
+     </small>
+    </div>
+    <div class="section-title">
+     <h2>
+      範例單據
+     </h2>
+     <span>
+      星禾試製
+     </span>
+    </div>
+    <div id="samples">
+    </div>
+    <div class="section-title">
+     <h2>
+      本次處理紀錄
+     </h2>
+     <span>
+      重新啟動後清除
+     </span>
+    </div>
+    <div id="records">
+    </div>
+    <p class="muted">
+     支援 PDF、JPG、PNG，每檔最多 10 MiB，PDF 最多 5 頁。
+    </p>
+   </section>
+   <section hidden="" id="review">
+    <div class="heading">
+     <div>
+      <a href="#home">
+       ‹ 返回單據列表
+      </a>
+      <h1 id="title">
+       確認單據
+      </h1>
+      <p id="subtitle">
+      </p>
+     </div>
+     <div id="counts">
+     </div>
+    </div>
+    <div class="workbench">
+     <section class="original">
+      <div class="bar">
+       <h2>
+        原始單據
+       </h2>
+       <div>
+        <select aria-label="預覽頁碼" id="page">
+        </select>
+        <button id="zoom">
+         放大
+        </button>
+       </div>
+      </div>
+      <div class="viewport">
+       <div id="paper">
+        <img alt="單據原稿" id="scan"/>
+        <div hidden="" id="box">
+        </div>
+       </div>
+       <p hidden="" id="imageError">
+        預覽無法載入，請重新開啟單據。
+       </p>
+      </div>
+     </section>
+     <section class="editor">
+      <div class="bar">
+       <h2>
+        欄位核對
+       </h2>
+       <small>
+        Tab 跳至待處理格 · Enter 確認
+       </small>
+      </div>
+      <div id="fields">
+      </div>
+      <div id="action">
+      </div>
+     </section>
+    </div>
+    <div class="footer">
+     <div id="status" role="status">
+     </div>
+     <div id="finish">
+     </div>
+    </div>
+   </section>
+  </main>
+ </body>
+</html>

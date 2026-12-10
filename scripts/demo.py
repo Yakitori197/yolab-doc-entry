@@ -1,45 +1,106 @@
-"""M1 非互動預覽，M2 才啟動網頁。"""
+"""Bootstrap the loopback demo, or check the index in the current environment."""
 
-import argparse
-import sys
+import os
 from pathlib import Path
+import socket
+import subprocess
+import sys
+from threading import Thread
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from entry.common import ROOT, console, config
-from entry.read import words
-from entry.extract import extract
-from entry.check import check
+ROOT = Path(__file__).resolve().parents[1]
+HOST, PORT = "127.0.0.1", 8767
+
+
+def serve():
+    import uvicorn
+    from entry.web import create_app
+
+    class DemoServer(uvicorn.Server):
+        async def startup(self, sockets=None):
+            await super().startup(sockets)
+            if self.started:
+                print(
+                    f"開啟 http://{HOST}:{PORT} ，按 Enter 或 Ctrl+C 結束。", flush=True
+                )
+
+                def wait_for_enter():
+                    try:
+                        input()
+                    except (EOFError, OSError):
+                        return
+                    self.should_exit = True
+
+                Thread(target=wait_for_enter, daemon=True).start()
+
+    server = DemoServer(
+        uvicorn.Config(create_app(), host=HOST, port=PORT, access_log=False)
+    )
+    server.run()
+
+
+def main():
+    sys.stdout.reconfigure(encoding="utf-8")
+    sys.stderr.reconfigure(encoding="utf-8")
+    sys.path.insert(0, str(ROOT))
+    if len(sys.argv) > 1 and sys.argv[1] != "--serve":
+        import runpy
+
+        runpy.run_path(str(ROOT / "scripts/preview.py"), run_name="__main__")
+        return 0
+    if "--serve" in sys.argv:
+        from entry.web import SAMPLES
+
+        if any(
+            not (ROOT / "samples" / name).with_suffix(ext).is_file()
+            for name, _ in SAMPLES.values()
+            for ext in (".pdf", ".jpg")
+        ):
+            from entry.samples import generate
+
+            generate(ROOT / "samples", 4218, 9)
+        serve()
+        return 0
+    with socket.socket() as probe:
+        try:
+            probe.bind((HOST, PORT))
+        except OSError:
+            sys.exit(f"無法使用連接埠 {PORT}，請先關閉占用該埠的程式。")
+    python = (
+        ROOT / ".venv" / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
+    )
+    scratch = ROOT / ".tmp" / "runtime"
+    scratch.mkdir(parents=True, exist_ok=True)
+    env = {
+        **os.environ,
+        "PYTHONIOENCODING": "utf-8",
+        "TEMP": str(scratch),
+        "TMP": str(scratch),
+        "TMPDIR": str(scratch),
+    }
+    if not python.exists():
+        subprocess.run(
+            [sys.executable, "-m", "venv", str(ROOT / ".venv")], check=True, env=env
+        )
+    subprocess.run(
+        [
+            str(python),
+            "-m",
+            "pip",
+            "install",
+            "--disable-pip-version-check",
+            "-r",
+            str(ROOT / "requirements.txt"),
+        ],
+        check=True,
+        env=env,
+    )
+    return subprocess.call([str(python), __file__, "--serve"], cwd=ROOT, env=env)
+
 
 if __name__ == "__main__":
-    console()
-    p = argparse.ArgumentParser()
-    p.add_argument("--check", action="store_true", help="執行離線預覽")
-    p.add_argument("file", type=Path, nargs="?", default=ROOT / "samples/doc-002.pdf")
-    args = p.parse_args()
-    if args.file.suffix.lower() not in {".pdf", ".jpg", ".jpeg", ".png"}:
-        p.exit(2, "不支援此格式，請提供 PDF、JPG 或 PNG。\n")
-    if not args.file.is_file():
-        p.exit(2, "找不到指定的單據檔案。\n")
-    from entry.read import OCRUnavailable
-
     try:
-        tokens = words(args.file)
-    except OCRUnavailable as exc:
-        p.exit(2, f"{exc}\n")
-    except Exception:
-        # PDF and image decoders raise different exceptions for corrupt inputs.
-        p.exit(2, "無法讀取單據，請確認檔案可開啟且未加密。\n")
-    if not tokens:
-        p.exit(2, "未讀到文字，請提供有文字層的 PDF 或清晰的單據照片。\n")
-    fields, rows = extract(tokens)
-    if not rows and not any(cell["value"] for cell in fields.values()):
-        p.exit(2, "未辨識到單據欄位，請確認內容與版面。\n")
-    check(fields, rows, *config(), set())
-    print("離線模式：OCR＋規則抽取")
-    for group in [fields, *rows]:
-        print(
-            " | ".join(
-                f"{k} {v['value']} [{v['status']}] {v['reason']}"
-                for k, v in group.items()
-            )
-        )
+        sys.exit(main())
+    except KeyboardInterrupt:
+        sys.exit(0)
+    except subprocess.CalledProcessError:
+        sys.exit("環境安裝未完成，請確認 Python 版本、網路及套件安裝訊息。")

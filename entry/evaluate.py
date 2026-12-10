@@ -20,7 +20,7 @@ def flatten(fields, rows):
     return result
 
 
-def score(bases, ext):
+def score(bases, ext, reader=None):
     master, rules = config()
     seen = set()
     correct, counts = Counter(), Counter()
@@ -28,9 +28,9 @@ def score(bases, ext):
     exact = faults = caught = 0
     for base in bases:
         start = time.perf_counter()
-        fields, rows = check(
-            *extract(words(base.with_suffix(ext))), master, rules, seen
-        )
+        path = base.with_suffix(ext)
+        parsed = reader(path) if reader else extract(words(path))
+        fields, rows = check(*parsed, master, rules, seen)
         durations.append(time.perf_counter() - start)
         actual = flatten(fields, rows)
         truth = json.loads(base.with_suffix(".json").read_text(encoding="utf-8"))
@@ -71,7 +71,7 @@ def score(bases, ext):
     )
 
 
-def report(bases, seed):
+def report(bases, seed, reader=None):
     lines = [
         "# 離線辨識評測",
         f"虛構單據、固定測試集。種子 {seed}，{len(bases)} 張原單各產生 PDF 與 JPG。",
@@ -82,7 +82,7 @@ def report(bases, seed):
     for ext, title in [(".pdf", "PDF"), (".jpg", "照片")]:
         lines += ["", f"## {title}", ""]
         try:
-            s = score(bases, ext)
+            s = score(bases, ext, reader)
         except OCRUnavailable as exc:
             lines.append(f"未執行。{exc}")
             continue
