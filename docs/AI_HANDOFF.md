@@ -130,3 +130,5 @@ Windows、Python 3.12.0、既有 venv。以下指令皆退出 0，Claude API 呼
 
 - `python -m pytest` 得 57 passed in 15.81s。新增參數化測試以 openpyxl 讀回中英文工作簿，檢查六欄型別、值及格式，並確認單號與料號維持文字。修正前兩個案例均重現字串型別。
 - `python -m entry.evaluate` 與 `python -m entry.evaluate --locale en` 產出的報告和 m3-english 逐行比對，各僅兩行計時不同，保留兩份原報告。整張全對為中文 PDF 63/63、照片 44/63，英文 PDF 36/36、照片 31/36。故意錯誤標紅依序為 31/31、28/31、15/15、15/15，四組錯綠皆為 0。
+
+已推送 `main` 與標籤 `m3-english`（`3a16e20`）、`m3-review-1`（`97a1615`）。修正提交 `97a1615` 在 main 的 Windows 與 Ubuntu 工作均通過 pytest、中文與英文離線評測。[GitHub Actions 執行紀錄](https://github.com/Yakitori197/yolab-doc-entry/actions/runs/48714761325)

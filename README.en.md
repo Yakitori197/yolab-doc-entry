@@ -54,3 +54,5 @@ Open [the English demo](http://127.0.0.1:8767/?lang=en) when the server is ready
 ## Technology and license
 
 Python, FastAPI, plain HTML/CSS/JavaScript, pdfplumber, RapidOCR, ReportLab, Pillow, openpyxl and the optional Anthropic SDK. The code uses the [MIT license](LICENSE). The demo fonts are covered by the [SIL Open Font License](assets/OFL.txt) and the [Bitstream Vera license](assets/bitstream-vera-license.txt).
+
+The test suite and both offline benchmarks passed on Windows and Ubuntu for commit `97a1615`. [View the GitHub Actions run](https://github.com/Yakitori197/yolab-doc-entry/actions/runs/48714761325)
