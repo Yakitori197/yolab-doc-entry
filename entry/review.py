@@ -2,11 +2,13 @@ from dataclasses import dataclass, field
 from time import monotonic
 from uuid import uuid4
 from .check import check
-from .common import config, KINDS
+from .common import config, KINDS, EN_KINDS, EN_FIELDS
+from .messages import LocalizedError, render, text
+from .extract import english_date
 from .evaluate import flatten
 
 
-class ReviewError(ValueError):
+class ReviewError(LocalizedError):
     pass
 
 
@@ -22,6 +24,7 @@ class Document:
     seconds: int | None = None
     version: int = 0
     notes: dict = field(default_factory=dict)
+    locale: str = "zh"
 
     def cells(self):
         return flatten(self.fields, self.rows)
@@ -32,10 +35,16 @@ class Document:
     def validate(self, seen):
         if self.seconds is not None:
             return
-        check(self.fields, self.rows, *config(), set(seen))
+        check(self.fields, self.rows, *config(locale=self.locale), set(seen))
         kind = self.fields["種類"]
-        if kind["value"] and kind["value"] not in KINDS:
-            kind.update(status="red", reason="單據種類不符")
+        if kind["value"] and kind["value"] not in (
+            EN_KINDS if self.locale == "en" else KINDS
+        ):
+            kind.update(
+                status="red",
+                reason=text("kind", self.locale),
+                reasons=[dict(code="kind", params={})],
+            )
         for key, cell in self.cells().items():
             signature = (cell["value"], cell["status"], cell["reason"])
             if key in self.notes and self.notes[key][0] != signature:
@@ -63,27 +72,48 @@ class Document:
             pages=len(self.pages),
         )
 
-    def detail(self):
-        return dict(**self.summary(), fields=self.fields, rows=self.rows)
+    def detail(self, lang=None):
+        lang = lang or self.locale
+        currency = "USD" if self.locale == "en" else "TWD"
+
+        def localized(group):
+            return {
+                key: dict(
+                    cell,
+                    label=EN_FIELDS[key] if lang == "en" else key,
+                    reason=render(cell["reasons"], lang, currency),
+                )
+                for key, cell in group.items()
+            }
+
+        return dict(
+            **self.summary(),
+            fields=localized(self.fields),
+            rows=[localized(row) for row in self.rows]
+        )
 
     def update(self, key, action, value, note, seen):
         cell = self.cells().get(key)
         if cell is None:
-            raise ReviewError("找不到此欄位。")
+            raise ReviewError("field")
         if action == "edit":
-            cell["value"] = value.strip()
+            value = value.strip()
+            if self.locale == "en" and key == "日期":
+                value = english_date(value)
+            cell["value"] = value
+            cell.pop("ocr", None)
             cell["confidence"] = 1.0
             # A changed operand can invalidate an acknowledgement elsewhere.
             self.notes.clear()
         else:
             self.validate(seen)
             if not cell["value"]:
-                raise ReviewError("請先對照原單輸入缺少的值。")
+                raise ReviewError("required")
             if cell["status"] == "red" and not note.strip():
-                raise ReviewError("保留規則不符的值必須填寫註記。")
+                raise ReviewError("note")
             self.notes[key] = (
                 (cell["value"], cell["status"], cell["reason"]),
-                note.strip() or "已對照原單",
+                note.strip() or text("verified", self.locale),
             )
         self.version += 1
         self.validate(seen)
@@ -91,6 +121,6 @@ class Document:
     def confirm(self, seen):
         self.validate(seen)
         if any(self.counts()) or not self.rows:
-            raise ReviewError("仍有未處理欄位或缺少明細，無法確認入帳。")
+            raise ReviewError("unresolved")
         self.seconds = round(monotonic() - self.opened)
         self.version += 1

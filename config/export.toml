@@ -14,3 +14,23 @@ date_format = "%Y/%m/%d"
 "總計" = "DocumentTotal"
 "確認狀態" = "ReviewStatus"
 "註記" = "ReviewNote"
+
+[en]
+date_format = "%Y-%m-%d"
+
+[en.columns]
+"種類" = "Document Type"
+"單號" = "Document Number"
+"日期" = "Date"
+"對象" = "Partner"
+"統一編號" = "Tax ID"
+"料號" = "Item"
+"品名" = "Description"
+"數量" = "Qty"
+"單價" = "Unit Price"
+"金額" = "Amount"
+"小計" = "Subtotal"
+"稅額" = "Sales Tax"
+"總計" = "Total"
+"確認狀態" = "Review Status"
+"註記" = "Review Note"

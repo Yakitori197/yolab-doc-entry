@@ -18,3 +18,4 @@ jobs:
       - run: python -m entry.evaluate
         env:
           PYTHONIOENCODING: cp1252
+      - run: python -m entry.evaluate --locale en

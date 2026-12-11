@@ -1,5 +1,7 @@
 <img src="static/yolab-logo.png" alt="YoLab" width="64">
 
+[English version → README.en.md](README.en.md)
+
 # YoLab 單據入帳
 
 拍照或上傳訂單、送貨單、發票，系統抓出欄位並標記疑點，人工確認後匯出 Excel 或 ERP 匯入用 CSV。
@@ -49,4 +51,4 @@ python -m entry.evaluate_claude
 
 FastAPI、原生 HTML/CSS/JavaScript、pdfplumber、RapidOCR、Anthropic Python SDK、openpyxl。程式採 MIT 授權；展示字型子集依 assets/OFL.txt 授權。GitHub Actions 已設定 Windows／Ubuntu 離線測試與評測，2026-12-10，Windows 與 Ubuntu 的兩個 job 均通過 pytest 與離線評測。[Offline document entry 執行紀錄](https://github.com/Yakitori197/yolab-doc-entry/actions/runs/48573654816)。
 
-**English.** Review purchase orders, delivery notes and invoices side by side with their extracted fields. Corrections run through the same validation rules as OCR. Resolve every flagged field before exporting a confirmed document to Excel or a configurable ERP CSV.
+[English demo, screenshots and benchmark results](README.en.md)

@@ -84,3 +84,36 @@ M1 已由 Claude Code 複驗通過。M2 實作提交 6fda90c，交付標籤 m2-d
 以 git clone --no-local 建立全新副本，執行 README 的 python scripts/demo.py，建立 venv、安裝 requirements.txt 並在 127.0.0.1:8767 就緒。以隔離 Chrome 重跑操作，紅格註記以 Enter 送出；重拍三張離線畫面。另實測超過 10 MiB、六頁 PDF 與損毀 JPG 各有中文提示，兩頁 PDF 於不同頁欄位間切換時原單會換頁並框選。按 Enter 後伺服器退出 0，埠已釋放。
 
 乾淨副本 python -m pytest 得 49 passed in 13.60s。python -m entry.evaluate --output data/m2-rebuilt.md 退出 0，和正式報告逐行比對，只有兩個時間列不同。PDF 處理時間中位數 34.6 ms，P95 46.7 ms。照片處理時間中位數 1093.0 ms，P95 1571.2 ms。
+
+## M3 英文版 · 2026-12-11
+
+基準 HEAD `314cd24`，`m2-demo` 指向 `6fda90c`，兩者只差 README.md 與交接文件。交付標籤 `m3-english`，等待 Claude Code 本機獨立驗收。
+
+### 完成內容
+
+- 右上角中文／English 切換，網址 `?lang=en` 優先並記入 localStorage，首次無設定預設中文。上傳時依目前語言選擇抽取與主檔。中途切換只改顯示與匯出語言，原單資料及規則沿用建立時的語系。
+- entry/messages.py 管理原因代碼、參數與雙語錯誤。沿用原欄位鍵、來源框與審核程序。英文主檔 config/master.en.toml 預設 8% sales tax，美元轉整數美分後計算，稅額四捨五入。Tax ID 選填，無檢查碼。
+- entry/samples.py 支援 locale="en"，三種單據各兩種版面，兩種日期格式、文字 PDF、翻拍 JPG 和獨立 JSON。五類埋錯涵蓋乘積、小計、稅額、料號和日期。samples/en 收錄首頁使用的檔案與縮圖，取自種子 5150 的前三張。
+- 英文抽取支援多字標籤、原單定位與日期正規化。Excel、ERP CSV 英文欄名取自 config/export.toml。README.en.md 附三張實拍介面截圖，CI 的 Windows 和 Ubuntu 工作新增英文離線評測。
+
+### 本機驗證
+
+Windows、Python 3.12.0、既有 venv。以下三個指令皆退出 0。
+
+- `python -m pytest` 得 55 passed in 14.54s，包含既有 49 項與新增 6 項。新增測試涵蓋六版面 PDF 對真值、埋錯、日期、Tax ID、可調稅率、中英文原因、API 切換、兩種實檔匯出及 Claude 模擬回應。
+- `python -m entry.evaluate`，種子 4218。與 314cd24 的 docs/metrics.md 逐行比較，只有兩行計時不同，保留原報告。本次中位數／P95 為 PDF 39.0／58.0 ms、照片 1016.7／1375.3 ms。
+- `python -m entry.evaluate --locale en`，種子 5150。結果在 docs/metrics-en.md。中位數／P95 為 PDF 43.0／52.4 ms、照片 1086.9／1358.7 ms。中英文皆由程式逐格比對 JSON 真值。
+
+| 語言與輸入 | 整張全對 | 故意錯誤標紅 | 錯綠格數 |
+|---|---:|---:|---:|
+| 中文 PDF | 63/63 | 31/31 | 0 |
+| 中文照片 | 44/63 | 28/31 | 0 |
+| 英文 PDF | 36/36 | 15/15 | 0 |
+| 英文照片 | 31/36 | 15/15 | 0 |
+
+- `python -m scripts.demo` 在原 venv 啟動，英文入口及三張範例清單回應正常，按 Enter 退出 0。隔離 Chrome 驗證預設中文、英文網址、記住選擇、切換後保留修改、三張範例、黃格與紅格註記、Enter 確認及兩種下載。375、768、1024 像素列表和核對頁無整頁水平溢位。
+- 上傳 data/eval-en/doc-011.jpg，實測將 DEM0-2799 改為 DEMO-2799 並重新檢查。首輪照片有三個 Tax ID 的 O 被辨識成 0，故英文照片讀出的 Tax ID 請人工核對。最終照片 Tax ID 33/36、數量 165/167，其餘逐欄結果見英文報告。
+
+### 費用、限制與延後
+
+Claude API 實際呼叫 **0 次**，未執行 Claude 評測。英文提示詞與 JSON Schema 只測模擬回應。測試集全為虛構，真實客戶版型、實拍品質、特定 ERP 匯入與工單串接仍待另案驗證。M3 的 GitHub Actions 尚待推送後驗證。

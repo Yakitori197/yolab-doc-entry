@@ -1,0 +1,11 @@
+factory = "Demo Orbit Works"
+address = "42 Fiction Lane, Sample Bay, ZZ 00000"
+customers = ["Demo Flint", "Demo Vale"]
+suppliers = ["Demo Alloy"]
+tax_rate = 0.08
+
+[products]
+DX-421 = "Ring"
+DX-652 = "Sleeve"
+DX-735 = "Spacer"
+DX-847 = "Collar"

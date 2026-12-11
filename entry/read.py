@@ -9,6 +9,7 @@ class Word:
     page: int
     box: tuple
     score: float
+    ocr: bool = False
 
 
 class OCRUnavailable(RuntimeError):
@@ -57,6 +58,7 @@ def words(path):
                 1,
                 (min(xs) / width, min(ys) / height, max(xs) / width, max(ys) / height),
                 float(confidence),
+                ocr=True,
             )
         )
     return out

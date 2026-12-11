@@ -7,10 +7,116 @@ let doc = null,
     generation = 0;
 let dirty = new Map(),
     timer, saving = null;
+const translations = {
+    "單據入帳 · YoLab": "Document Entry · YoLab",
+    "單據入帳": "Document Entry",
+    "單據列表": "Documents",
+    "選一張範例或上傳單據，開始核對欄位。": "Open a sample or upload a document to review its fields.",
+    "上傳單據": "Upload document",
+    "辨識方式": "Extraction",
+    "離線模式：OCR＋規則抽取": "Offline · OCR and rules",
+    "範例單據": "Sample documents",
+    "星禾試製": "Demo Orbit Works",
+    "本次處理紀錄": "Recent documents",
+    "重新啟動後清除": "Cleared on server restart",
+    "支援 PDF、JPG、PNG，每檔最多 10 MiB，PDF 最多 5 頁。": "PDF, JPG or PNG · Up to 10 MiB per file and 5 pages per PDF",
+    "‹ 返回單據列表": "‹ Back to documents",
+    "確認單據": "Review document",
+    "原始單據": "Original document",
+    "放大": "Zoom in",
+    "還原": "Reset zoom",
+    "預覽無法載入，請重新開啟單據。": "Preview unavailable. Reopen the document.",
+    "欄位核對": "Review fields",
+    "Tab 跳至待處理格 · Enter 確認": "Tab to next flag · Enter to accept",
+    "可信": "OK",
+    "請確認": "Check",
+    "規則不符": "Error",
+    "請重新開啟單據再試。": "Reopen the document and try again.",
+    "匯出 Excel": "Export Excel",
+    "辨識中，請稍候…": "Reading document…",
+    "Claude 會將單據送至 Anthropic API。": "Claude sends your document to the Anthropic API.",
+    "未設定 Claude 憑證，目前使用離線模式": "Claude credentials unavailable. Using offline mode.",
+    "範例": " sample",
+    "無法載入範例預覽": "Sample preview unavailable",
+    "含金額異常": "Amount mismatch",
+    "翻拍照片": "Simulated photo",
+    "文字 PDF": "Text PDF",
+    "尚無處理紀錄。開啟範例或上傳第一張單據後，紀錄會出現在這裡。": "Documents you open or upload will appear here.",
+    "已確認入帳": "Confirmed",
+    "開啟": "Open",
+    "填寫保留原值的原因": "Reason to keep value",
+    "保留原值註記": "Review note",
+    "保留原值並註記": "Keep with note",
+    "確認此格": "Accept field",
+    "表頭": "Header",
+    "金額合計": "Totals",
+    "已核對": "Reviewed",
+    "單據": "Document",
+    "Claude 模式": "Claude mode",
+    "確認入帳": "Confirm document",
+    "請逐格核對標記欄位。": "Review each flagged field before confirming.",
+    "欄位已核對，可確認入帳。": "All checks complete. Ready to confirm.",
+    "預覽頁碼": "Preview page",
+    "單據原稿": "Original document",
+    "待核對 {n} 格": "Pending · {n}",
+    "第 {n} 列 · ": "Line {n} · ",
+    "品項明細 · {n} 列": "Line items · {n}",
+    "{n}核對": "Review {n}",
+    "需確認 {n} 格": "To check · {n}",
+    "規則不符 {n} 格": "Errors · {n}",
+    "已確認入帳 · 核對用時 {n} 秒": "Confirmed · Review time {n} s",
+    "第 {n} 頁": "Page {n}"
+};
+const requested = new URL(location.href).searchParams.get("lang");
+let language = requested;
+try {
+    if (!["en", "zh"].includes(language)) language = localStorage.getItem("language");
+    else localStorage.setItem("language", language);
+} catch {
+    // The URL still works when storage is disabled.
+}
+const english = language === "en";
+const lang = english ? "en" : "zh";
+const localized = path => path + (path.includes("?") ? "&" : "?") + "lang=" + lang;
+
+function t(key, value = "") {
+    return (english ? translations[key] : key).replace("{n}", () => value);
+}
+
+function fieldTitle(key) {
+    const label = cells()[key].label;
+    return key.includes(".") ? t("第 {n} 列 · ", Number(key.split(".")[0]) + 1) + label : label;
+}
+
+if (english) {
+    document.documentElement.lang = "en";
+    const walker = document.createTreeWalker(document, NodeFilter.SHOW_TEXT);
+    while (walker.nextNode()) {
+        const item = walker.currentNode;
+        const key = item.data.trim();
+        if (Object.hasOwn(translations, key)) item.data = item.data.replace(key, t(key));
+    }
+    $("page").setAttribute("aria-label", t("預覽頁碼"));
+    $("scan").alt = t("單據原稿");
+}
+for (const control of document.querySelectorAll("[data-lang]")) {
+    control.setAttribute("aria-pressed", control.dataset.lang === lang);
+    control.onclick = async () => {
+        if (document.body.dataset.busy || control.dataset.lang === lang) return;
+        try {
+            await flush();
+            const target = new URL(location.href);
+            target.searchParams.set("lang", control.dataset.lang);
+            location.replace(target);
+        } catch (err) {
+            message(err.message);
+        }
+    };
+}
 const states = {
-    green: "可信",
-    yellow: "請確認",
-    red: "規則不符"
+    green: t("可信"),
+    yellow: t("請確認"),
+    red: t("規則不符")
 };
 const mode = () => document.querySelector('input[name=mode]:checked').value;
 const cells = () => Object.assign({}, doc.fields, ...doc.rows.map((row, n) => Object.fromEntries(Object.entries(row).map(([k, c]) => [n + "." + k, c]))));
@@ -27,9 +133,9 @@ function message(text = "") {
     $("message").hidden = !text;
 }
 async function api(path, options) {
-    const res = await fetch(path, options);
+    const res = await fetch(localized(path), options);
     const data = await res.json();
-    if (!res.ok) throw Error(typeof data.detail === "string" ? data.detail : "請重新開啟單據再試。");
+    if (!res.ok) throw Error(typeof data.detail === "string" ? data.detail : t("請重新開啟單據再試。"));
     return data;
 }
 const post = (path, data) => api(path, {
@@ -48,8 +154,8 @@ function button(text, fn, cls) {
 
 function downloads(d) {
     return ["xlsx", "csv"].map(ext => {
-        const a = node("a", ext === "xlsx" ? "匯出 Excel" : "ERP CSV", "download");
-        a.href = "/api/docs/" + d.id + "/export/" + ext;
+        const a = node("a", ext === "xlsx" ? t("匯出 Excel") : "ERP CSV", "download");
+        a.href = localized("/api/docs/" + d.id + "/export/" + ext);
         a.download = "";
         return a;
     });
@@ -57,7 +163,7 @@ function downloads(d) {
 async function openFile(fn) {
     if (document.body.dataset.busy) return;
     document.body.dataset.busy = "1";
-    message("辨識中，請稍候…");
+    message(t("辨識中，請稍候…"));
     try {
         const d = await fn();
         message();
@@ -71,26 +177,26 @@ async function openFile(fn) {
 async function home() {
     const [options, docs] = await Promise.all([api("/api/options"), api("/api/docs")]);
     $("ai").disabled = !options.claude;
-    $("credential").textContent = options.claude ? "Claude 會將單據送至 Anthropic API。" : "未設定 Claude 憑證，目前使用離線模式";
+    $("credential").textContent = options.claude ? t("Claude 會將單據送至 Anthropic API。") : t("未設定 Claude 憑證，目前使用離線模式");
     $("samples").replaceChildren(...options.samples.map(s => {
         const b = button("", () => openFile(() => post("/api/samples/" + s.id + "?mode=" + mode(), {})), "sample");
         const tray = node("div", undefined, "tray"),
             img = node("img");
-        img.alt = s.name + "範例";
-        img.src = "/api/samples/" + s.id + "/thumb";
+        img.alt = s.name + t("範例");
+        img.src = localized("/api/samples/" + s.id + "/thumb");
         img.onerror = () => {
-            tray.replaceChildren(node("p", "無法載入範例預覽"));
+            tray.replaceChildren(node("p", t("無法載入範例預覽")));
         };
         tray.append(img);
         const cap = node("div", undefined, "caption");
-        cap.append(node("strong", s.name), node("small", s.id === "invoice" ? "含金額異常" : s.file.endsWith("jpg") ? "翻拍照片" : "文字 PDF"));
+        cap.append(node("strong", s.name), node("small", s.id === "invoice" ? t("含金額異常") : s.file.endsWith("jpg") ? t("翻拍照片") : t("文字 PDF")));
         b.append(tray, cap);
         return b;
     }));
     const records = $("records");
     records.replaceChildren();
     if (!docs.length) {
-        const empty = node("p", "尚無處理紀錄。開啟範例或上傳第一張單據後，紀錄會出現在這裡。");
+        const empty = node("p", t("尚無處理紀錄。開啟範例或上傳第一張單據後，紀錄會出現在這裡。"));
         empty.id = "empty";
         records.append(empty);
     }
@@ -99,9 +205,9 @@ async function home() {
             left = node("div"),
             right = node("div");
         left.append(node("b", d.number || d.name), node("span", d.party || d.kind));
-        right.append(node("small", d.seconds === null ? "待核對 " + (d.yellow + d.red) + " 格" : "已確認入帳"));
+        right.append(node("small", d.seconds === null ? t("待核對 {n} 格", d.yellow + d.red) : t("已確認入帳")));
         if (d.seconds !== null) right.append(...downloads(d));
-        right.append(button("開啟", () => location.hash = "doc/" + d.id));
+        right.append(button(t("開啟"), () => location.hash = "doc/" + d.id));
         row.append(left, right);
         records.append(row);
     }
@@ -150,7 +256,7 @@ $("page").onchange = e => showPage(+e.target.value);
 $("zoom").onclick = () => {
     zoomed = !zoomed;
     $("paper").classList.toggle("enlarged", zoomed);
-    $("zoom").textContent = zoomed ? "還原" : "放大";
+    $("zoom").textContent = zoomed ? t("還原") : t("放大");
 };
 
 function inputFor(key) {
@@ -165,13 +271,13 @@ function select(key) {
     if (c.page && c.page !== pageNo) showPage(c.page);
     else paintBox();
     const panel = $("action");
-    panel.replaceChildren(node("b", key.includes(".") ? "第 " + (+key.split(".")[0] + 1) + " 列 · " + key.split(".")[1] : key), node("p", c.reason + (c.source_reason ? " · " + c.source_reason : "") + (c.note ? " · " + c.note : "")));
+    panel.replaceChildren(node("b", fieldTitle(key)), node("p", c.reason + (c.source_reason ? " · " + c.source_reason : "") + (c.note ? " · " + c.note : "")));
     if (c.handled || doc.seconds !== null || c.status === "green") return;
     if (c.status === "red") {
         const note = node("input");
         note.id = "note";
-        note.placeholder = "填寫保留原值的原因";
-        note.setAttribute("aria-label", "保留原值註記");
+        note.placeholder = t("填寫保留原值的原因");
+        note.setAttribute("aria-label", t("保留原值註記"));
         note.onkeydown = e => {
             if (e.key === "Enter") {
                 e.preventDefault();
@@ -180,7 +286,7 @@ function select(key) {
         };
         panel.append(note);
     }
-    panel.append(button(c.status === "red" ? "保留原值並註記" : "確認此格", () => accept(key)));
+    panel.append(button(c.status === "red" ? t("保留原值並註記") : t("確認此格"), () => accept(key)));
 }
 
 function buildCells() {
@@ -192,7 +298,7 @@ function buildCells() {
             caption = node("span"),
             input = node("input");
         input.dataset.key = key;
-        input.setAttribute("aria-label", key);
+        input.setAttribute("aria-label", english ? fieldTitle(key) : key);
         input.maxLength = 256;
         input.onfocus = () => select(key);
         input.oninput = () => {
@@ -226,14 +332,14 @@ function buildCells() {
         grid.append(...keys.map(control));
         panel.append(grid);
     }
-    group("表頭", ["種類", "單號", "日期", "對象", "統一編號"]);
-    panel.append(node("h3", "品項明細 · " + doc.rows.length + " 列"));
+    group(t("表頭"), ["種類", "單號", "日期", "對象", "統一編號"]);
+    panel.append(node("h3", t("品項明細 · {n} 列", doc.rows.length)));
     doc.rows.forEach((row, n) => {
         const line = node("div", undefined, "item");
         line.append(...Object.keys(row).map(k => control(n + "." + k)));
         panel.append(line);
     });
-    group("金額合計", ["小計", "稅額", "總計"]);
+    group(t("金額合計"), ["小計", "稅額", "總計"]);
 }
 
 function refresh() {
@@ -245,22 +351,22 @@ function refresh() {
         if (!dirty.has(key) && input.value !== c.value) input.value = c.value;
         input.readOnly = doc.seconds !== null;
         label.className = "cell " + c.status;
-        label.firstElementChild.textContent = key.split(".").pop() + " · " + (c.handled ? "已核對" : states[c.status]);
+        label.firstElementChild.textContent = c.label + " · " + (c.handled ? t("已核對") : states[c.status]);
     }
-    $("title").textContent = (doc.kind || "單據") + "核對";
-    $("subtitle").textContent = [doc.name, doc.number, doc.mode === "claude" ? "Claude 模式" : "離線模式：OCR＋規則抽取"].join("　·　");
-    $("counts").replaceChildren(node("span", "需確認 " + doc.yellow + " 格", "chip yellow"), node("span", "規則不符 " + doc.red + " 格", "chip red"));
+    $("title").textContent = t("{n}核對", doc.kind || t("單據"));
+    $("subtitle").textContent = [doc.name, doc.number, doc.mode === "claude" ? t("Claude 模式") : t("離線模式：OCR＋規則抽取")].join("　·　");
+    $("counts").replaceChildren(node("span", t("需確認 {n} 格", doc.yellow), "chip yellow"), node("span", t("規則不符 {n} 格", doc.red), "chip red"));
     const finish = $("finish");
     finish.replaceChildren();
     if (doc.seconds !== null) {
-        $("status").textContent = "已確認入帳 · 核對用時 " + doc.seconds + " 秒";
+        $("status").textContent = t("已確認入帳 · 核對用時 {n} 秒", doc.seconds);
         finish.append(...downloads(doc));
     } else {
-        const b = button("確認入帳", confirmDoc, "primary");
+        const b = button(t("確認入帳"), confirmDoc, "primary");
         b.id = "confirm";
         b.disabled = !!(doc.red + doc.yellow || dirty.size);
         finish.append(b);
-        $("status").textContent = doc.red + doc.yellow ? "請逐格核對標記欄位。" : "欄位已核對，可確認入帳。";
+        $("status").textContent = doc.red + doc.yellow ? t("請逐格核對標記欄位。") : t("欄位已核對，可確認入帳。");
     }
     if (selected) select(selected);
 }
@@ -349,10 +455,10 @@ async function route() {
         dirty.clear();
         $("page").replaceChildren(...Array.from({
             length: doc.pages
-        }, (_, i) => new Option("第 " + (i + 1) + " 頁", i + 1)));
+        }, (_, i) => new Option(t("第 {n} 頁", i + 1), i + 1)));
         zoomed = false;
         $("paper").classList.remove("enlarged");
-        $("zoom").textContent = "放大";
+        $("zoom").textContent = t("放大");
         buildCells();
         showPage(1);
         refresh();

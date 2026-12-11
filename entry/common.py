@@ -13,19 +13,45 @@ KINDS = ("客戶訂單", "供應商送貨單", "發票")
 NUMBER_LABELS = ("訂單編號", "送貨單號", "發票號碼")
 
 
+EN_KINDS = ("Purchase Order", "Delivery Note", "Invoice")
+EN_NUMBERS = ("PO Number", "Delivery No.", "Invoice No.")
+EN_FIELDS = dict(
+    zip(
+        (*HEADER, *COLUMNS, *TOTALS),
+        (
+            "Type",
+            "Document No.",
+            "Date",
+            "Partner",
+            "Tax ID",
+            "Item",
+            "Description",
+            "Qty",
+            "Unit Price",
+            "Amount",
+            "Subtotal",
+            "Sales tax",
+            "Total",
+        ),
+    )
+)
+
+
 def console():
     for stream in (sys.stdout, sys.stderr):
         stream.reconfigure(encoding="utf-8")
 
 
-def config(directory=None):
+def config(directory=None, locale="zh"):
     directory = Path(directory or ROOT / "config")
     try:
 
         def read(name):
             return tomllib.loads((directory / name).read_text(encoding="utf-8-sig"))
 
-        m, r = read("master.toml"), read("rules.toml")
+        m, r = read("master.en.toml" if locale == "en" else "master.toml"), read(
+            "rules.toml"
+        )
 
         def require(valid):
             if not valid:
@@ -37,10 +63,13 @@ def config(directory=None):
                 and m[key]
                 and all(isinstance(x, str) and x for x in m[key])
             )
-        ids = m["tax_ids"]
-        require(set(ids) == set(m["customers"]) | set(m["suppliers"]))
-        require(all(isinstance(v, str) and tax_id_ok(v) for v in ids.values()))
-        require(len(set(ids.values())) == len(ids))
+        if locale == "en":
+            r.update(locale="en", tax_rate=m["tax_rate"], amount_tolerance=0)
+        else:
+            ids = m["tax_ids"]
+            require(set(ids) == set(m["customers"]) | set(m["suppliers"]))
+            require(all(isinstance(v, str) and tax_id_ok(v) for v in ids.values()))
+            require(len(set(ids.values())) == len(ids))
         require(
             isinstance(m["factory"], str)
             and m["products"]
@@ -61,9 +90,9 @@ def config(directory=None):
         TypeError,
         AttributeError,
     ) as exc:
-        raise ValueError(
-            "設定檔讀取失敗，請檢查 master.toml 與 rules.toml 的欄位及範圍。"
-        ) from exc
+        from .messages import LocalizedError
+
+        raise LocalizedError("config") from exc
     return m, r
 
 
