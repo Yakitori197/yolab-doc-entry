@@ -1,3 +1,5 @@
+<img src="static/yolab-logo.png" alt="YoLab" width="64">
+
 # YoLab Document Entry
 
 When an invoice arrives as a PDF or photo, the printed total can look plausible even when a line is wrong. YoLab extracts the header and line items, checks them against the item list and the arithmetic, and shows the source beside each field. Reviewers can correct a value or document an exception before exporting to Excel or an ERP-ready CSV.
@@ -12,9 +14,9 @@ When an invoice arrives as a PDF or photo, the printed total can look plausible 
 
 ![Sample documents, pending reviews and a confirmed purchase order with export links](docs/screenshots/en-list.png)
 
-**Correct a photo transcription.** The OCR engine read the letter O as zero in this Tax ID. The reviewer entered `DEMO-2799` from the highlighted source. Editing a field reruns the checks and clears earlier approvals for that document.
+**Check a Tax ID against the photo.** Select the Tax ID field to highlight its source. Compare each character in `DEMO-2799` with the photo, paying particular attention to the letter O and the digit 0.
 
-![Corrected Tax ID beside the highlighted value on a simulated invoice photo](docs/screenshots/en-photo-edit.png)
+![Tax ID field beside the highlighted source on a simulated invoice photo](docs/screenshots/en-photo-edit.png)
 
 ## Offline results on fictional documents
 

@@ -67,6 +67,11 @@ const translations = {
     "已確認入帳 · 核對用時 {n} 秒": "Confirmed · Review time {n} s",
     "第 {n} 頁": "Page {n}"
 };
+const chineseTitles = new Map([
+    ["Invoice", "發票"],
+    ["Purchase Order", "採購單"],
+    ["Delivery Note", "送貨單"]
+]);
 const requested = new URL(location.href).searchParams.get("lang");
 let language = requested;
 try {
@@ -353,7 +358,8 @@ function refresh() {
         label.className = "cell " + c.status;
         label.firstElementChild.textContent = c.label + " · " + (c.handled ? t("已核對") : states[c.status]);
     }
-    $("title").textContent = t("{n}核對", doc.kind || t("單據"));
+    const kind = english ? doc.kind : chineseTitles.get(doc.kind) ?? doc.kind;
+    $("title").textContent = t("{n}核對", kind || t("單據"));
     $("subtitle").textContent = [doc.name, doc.number, doc.mode === "claude" ? t("Claude 模式") : t("離線模式：OCR＋規則抽取")].join("　·　");
     $("counts").replaceChildren(node("span", t("需確認 {n} 格", doc.yellow), "chip yellow"), node("span", t("規則不符 {n} 格", doc.red), "chip red"));
     const finish = $("finish");

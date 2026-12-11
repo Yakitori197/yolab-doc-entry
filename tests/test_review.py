@@ -221,3 +221,26 @@ def test_claude_errors_do_not_expose_sdk_message(monkeypatch, failure, phrase):
     with pytest.raises(claude.ClaudeError, match=phrase) as caught:
         claude.recognize(ROOT / "samples/doc-000.jpg", "image/jpeg")
     assert "internal detail" not in str(caught.value)
+
+
+@pytest.mark.parametrize("lang", ["zh", "en"])
+def test_excel_numeric_cells(api, lang):
+    doc = api.post(f"/api/samples/order?lang={lang}").json()
+    prefix = "/api/docs/" + doc["id"]
+    response = api.post(prefix + "/confirm", json={"version": doc["version"]})
+    assert response.is_success
+    binary = api.get(prefix + f"/export/xlsx?lang={lang}").content
+    header, lines = load_workbook(io.BytesIO(binary)).worksheets
+
+    def check_number(cell, source, fmt):
+        assert cell.data_type == "n"
+        assert cell.value == float(source["value"])
+        assert cell.number_format == fmt
+
+    for col, key in zip("FGH", TOTALS):
+        check_number(header[col + "2"], doc["fields"][key], "#,##0.00")
+    for index, row in enumerate(doc["rows"], start=2):
+        check_number(lines[f"D{index}"], row["數量"], "0")
+        check_number(lines[f"E{index}"], row["單價"], "#,##0.00")
+        check_number(lines[f"F{index}"], row["金額"], "#,##0.00")
+    assert header["B2"].data_type == lines["B2"].data_type == "s"

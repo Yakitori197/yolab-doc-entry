@@ -117,3 +117,16 @@ Windows、Python 3.12.0、既有 venv。以下三個指令皆退出 0。
 ### 費用、限制與延後
 
 Claude API 實際呼叫 **0 次**，未執行 Claude 評測。英文提示詞與 JSON Schema 只測模擬回應。測試集全為虛構，真實客戶版型、實拍品質、特定 ERP 匯入與工單串接仍待另案驗證。M3 的 GitHub Actions 尚待推送後驗證。
+
+## m3-review-1 · 2026-12-11
+
+依 Claude Code 的 M3 英文版驗收報告第四節完成五項修正，基準 `m3-english`（`3a16e20`）。
+
+- README.en.md 加上 YoLab 商標。介面沒有人工修改標記，沿用 en-photo-edit.png，說明改為對照照片核對 Tax ID。
+- 中英文 Excel 的數量、單價、金額、小計、稅額與總計輸出為數值，金額格式 `#,##0.00`，整數數量格式 `0`。人工保留的非數字例外照原文輸出。CSV 維持原流程。
+- 英文單據切回中文時翻譯核對標題，保留原始種類值。英文窄欄允許 Reviewed 整字換行。隔離 Chrome 實測 Delivery Note 顯示「送貨單核對」，原欄位仍為 Delivery Note。以 375、680、681、799、800、801、900、1120、1121、1440 px 核對已確認的數量格，Reviewed 均在同一行且未溢出。
+
+Windows、Python 3.12.0、既有 venv。以下指令皆退出 0，Claude API 呼叫 0 次。
+
+- `python -m pytest` 得 57 passed in 15.81s。新增參數化測試以 openpyxl 讀回中英文工作簿，檢查六欄型別、值及格式，並確認單號與料號維持文字。修正前兩個案例均重現字串型別。
+- `python -m entry.evaluate` 與 `python -m entry.evaluate --locale en` 產出的報告和 m3-english 逐行比對，各僅兩行計時不同，保留兩份原報告。整張全對為中文 PDF 63/63、照片 44/63，英文 PDF 36/36、照片 31/36。故意錯誤標紅依序為 31/31、28/31、15/15、15/15，四組錯綠皆為 0。
